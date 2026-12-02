@@ -1,9 +1,11 @@
 import type { PluginNotificationSendInput, PluginServerContext } from "@getpaseo/plugin/server";
 import { createGhosttyAgentTools } from "./server/agent-tools";
+import { registerAttachments } from "./server/attachments";
 import { detectFontFamilies } from "./server/fonts";
 import { resolveLink } from "./server/links";
 import { SessionManager } from "./server/sessions";
 import { autoShellId, detectShells } from "./server/shells";
+import { registerTakeover } from "./server/takeover";
 import { terminalSettings, type TerminalSettings } from "./shared/settings";
 import {
   terminalAttachmentSearch,
@@ -182,10 +184,14 @@ export default function contribute(server: PluginServerContext) {
   const removeArchiveHook = server.addHook("workspace.archive.after", async ({ workspace }) => {
     sessions.killWorkspace(workspace.id);
   });
+  const removeTakeover = registerTakeover(server, sessions, readValues);
+  const removeAttachments = registerAttachments(server);
 
   return () => {
     removeOpenHook();
     removeArchiveHook();
+    removeTakeover();
+    removeAttachments();
     sessions.dispose();
   };
 }

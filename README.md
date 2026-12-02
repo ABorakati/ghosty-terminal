@@ -107,6 +107,29 @@ Users can also attach terminal output manually via the composer **+** menu (**Gh
 
 ---
 
+## Image paste and file drop
+
+Paste an image from the clipboard, or drag files onto the terminal, and the plugin uploads them to the daemon host and types their absolute paths at the prompt. Agent CLIs such as Claude Code and Codex read the file from that path. Paths are space separated and quoted for the host shell (PowerShell and cmd on Windows, POSIX shells elsewhere), and use bracketed paste when the running program enabled it. Text paste is unchanged: a paste without files, or one whose text is real content (for example spreadsheet cells), pastes as text.
+
+- **Limits:** 8 files per paste or drop, 24 MiB per file, 128 MiB in total. Uploads travel in 1 MiB chunks over the plugin RPC, so they work through remote daemons.
+- **Where files are stored:** a private folder `paseo-ghostty-attachments-<random>` under the daemon host's temp directory (owner-only permissions), created on first upload. Each file is saved under a sanitized name in its own subfolder.
+- **When files are deleted:** 30 minutes after upload, oldest-first when the total passes 128 MiB, and all at once when the plugin stops or reloads. Folders left by a crashed daemon are removed by the next upload once idle for an hour.
+
+---
+
+## Open Paseo's Terminal button as Ghostty (opt-in)
+
+Turn on **Settings -> Terminal -> Shell -> Open Paseo's Terminal button as Ghostty** and a terminal you start from Paseo (its Terminal button, the CLI, or the SDK: every request whose source is `client`) opens as a Ghostty tab instead. It is **off by default**.
+
+- **Never changed:** agent, script, and worktree terminals, any request whose environment has `PASEO_GHOSTTY_BYPASS=1`, and any terminal another plugin already wrapped.
+- **How it works:** Paseo's `terminal.create.before` hook cannot cancel a terminal, only rewrite its launch. The plugin runs the terminal through a one-line Node script (`process.execPath -e`, with `ELECTRON_RUN_AS_NODE=1`). The script sends a single-use random token to a private local endpoint (a Windows named pipe, or a unix socket in an owner-only temp directory) and exits `0` once the plugin accepts it. The plugin then offers the launch to the clients that have that workspace on screen, and one Ghostty tab claims it (first claim wins) and starts the shell with the original working directory, command, input, and environment.
+- **When it stays Paseo's terminal:** the plugin only wraps a terminal while a client that can show Ghostty (the desktop or web app, Paseo 0.18.3 or later) has that workspace's header on screen. If the endpoint cannot start, no client is watching, or the token is not accepted within 5 seconds, the script runs the original command in place, so the Paseo terminal works as usual.
+- **Several clients:** every client with the workspace on screen opens a tab for the launch. Only the first to claim it keeps its tab. The others close theirs.
+- **Paseo's own tab:** the daemon tries to learn which Paseo terminal the launch replaced. When it can, a client closes that tab if Paseo still shows it after the script exits. When it cannot (the lookup times out, or several terminals appeared at once), the exited Paseo tab stays until you close it.
+- **Limits:** Paseo's own Terminal button keeps its xterm.js terminal on clients without the workspace on screen and on mobile. The takeover needs the workspace header (and its Ghostty header button) to be mounted, which is how the plugin knows a client can show the tab.
+
+---
+
 ## Settings
 
 Open **Settings -> Terminal** in Paseo to configure:
@@ -141,6 +164,21 @@ server/
 scripts/
   embed-wasm.mjs          Inlines ghostty-webgpu WASM binaries and guards CJS/IIFE bundle imports
 ```
+
+## Development
+
+```bash
+npm ci               # also runs postinstall, which generates client/ghostty-wasm-assets.ts
+npm run typecheck    # tsc --noEmit, strict
+npm test             # Vitest unit tests in tests/ (no Paseo daemon needed)
+npm run smoke        # Chromium smoke test
+```
+
+`npm run smoke` bundles `client/web.ts` with esbuild, serves it locally, and mounts the real terminal in headless Chrome. It checks the renderer backend, rendering, text read-back through Find, a match across a soft wrap, cursor-position and Kitty replies, live theme and font changes, reset, and dispose. It fails if the page logs an error. It needs no GPU: the terminal falls back from WebGPU to WebGL2 to Canvas 2D.
+
+It looks for Chrome in the usual install locations and on `PATH`. Set `CHROME_PATH` to use another executable. `SMOKE_CHROME_ARGS` adds extra Chrome flags.
+
+GitHub Actions (`.github/workflows/ci.yml`) runs install, typecheck, tests, and the smoke test on every push to `main` and every pull request.
 
 ## License
 

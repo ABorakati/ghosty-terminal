@@ -31,6 +31,11 @@ export const terminalSettings = defineSettings({
      * prefers WebGL2; `frame` waits for the next display refresh. Changing it remounts open terminals.
      */
     presentation: z.enum(["immediate", "frame"]).default("immediate"),
+    /**
+     * Opt-in: terminals the user opens through Paseo's own Terminal button (source `client`) open
+     * as Ghostty tabs instead. Agent, script and worktree terminals are never taken over.
+     */
+    takeoverPaseoTerminal: z.boolean().default(false),
     /** Forward terminal OSC 9 / 99 / 777 desktop notification escapes to Paseo notifications. */
     notifyOnOsc: z.boolean().default(true),
     /** Notify when a shell exits non-zero or a long-running background command finishes. */

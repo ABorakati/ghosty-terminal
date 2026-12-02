@@ -9,6 +9,7 @@ import { useEffect } from "react";
 import { terminalSettings } from "../shared/settings";
 import { GHOSTTY_ICON } from "./icon";
 import { useWorkspaceLayout, type WorkspaceLayoutHandle } from "./open-file";
+import { TakeoverWatch } from "./takeover";
 
 /** The panel registered in `index.client.tsx`. Paseo qualifies it with the plugin id in layouts. */
 const PANEL_ID = "terminal";
@@ -104,6 +105,7 @@ function LauncherIcon({
     <>
       <Icon icon={GHOSTTY_ICON} size={size} color={color} />
       <AutoOpen workspaceId={workspaceId} />
+      <TakeoverWatch workspaceId={workspaceId} />
     </>
   );
 }

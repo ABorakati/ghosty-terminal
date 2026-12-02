@@ -80,6 +80,8 @@ export interface CreateSessionInput {
   command?: string;
   args?: string[];
   initialInput?: string;
+  /** Environment variables added to (or overriding) the shell's environment. */
+  env?: Record<string, string>;
 }
 export interface CaptureOptions {
   lines?: number;
@@ -749,7 +751,7 @@ export class SessionManager {
       cols,
       rows,
       cwd,
-      env: shellEnvironment(),
+      env: input.env ? { ...shellEnvironment(), ...input.env } : shellEnvironment(),
       encoding: null,
     });
     const session = new Session(

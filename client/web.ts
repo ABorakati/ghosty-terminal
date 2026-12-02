@@ -13,6 +13,13 @@ import type {
 import { createResolveCache, findFileCandidates, type ResolvedFile } from "./file-links";
 import { type TerminalFontConfig, terminalFontKey } from "./fonts";
 import { getBridgeWasmBytes, getCanvasComposeDataUrl, getGhosttyWasmBytes } from "./ghostty-wasm-assets";
+import {
+  ATTACHMENT_MAX_FILE_BYTES,
+  ATTACHMENT_MAX_FILES_PER_DROP,
+  type AttachmentResult,
+  formatPastedPaths,
+  shouldUploadPaste,
+} from "../shared/attachments";
 import { createKittyGraphics, type KittyGeometry, type KittyImageElement } from "./kitty-graphics";
 import {
   createFinder,
@@ -67,6 +74,44 @@ interface KeyEventLike extends ModifierKeys {
   altKey: boolean;
 }
 
+interface FileLike {
+  name: string;
+  type: string;
+  size: number;
+  arrayBuffer(): Promise<ArrayBuffer>;
+}
+
+interface TransferLike {
+  files?: ArrayLike<FileLike>;
+  items?: ArrayLike<{ kind: string; getAsFile(): FileLike | null }>;
+  types?: ArrayLike<string>;
+  dropEffect?: string;
+  getData?(type: string): string;
+}
+
+interface TransferEvent {
+  clipboardData?: TransferLike | null;
+  dataTransfer?: TransferLike | null;
+  preventDefault(): void;
+  stopPropagation(): void;
+}
+
+interface TransferTarget {
+  addEventListener(type: string, listener: (event: TransferEvent) => void, capture?: boolean): void;
+  removeEventListener(type: string, listener: (event: TransferEvent) => void, capture?: boolean): void;
+}
+
+/** Files a paste or drop carries. Browsers fill `files` or only `items`, so read both. */
+function filesOf(transfer: TransferLike): FileLike[] {
+  if (transfer.files && transfer.files.length > 0) return Array.from(transfer.files);
+  const found: FileLike[] = [];
+  for (const item of Array.from(transfer.items ?? [])) {
+    const file = item.kind === "file" ? item.getAsFile() : null;
+    if (file) found.push(file);
+  }
+  return found;
+}
+
 type PanelTheme = PluginWorkspacePanelProps["theme"];
 
 export interface MountTerminalOptions {
@@ -87,6 +132,10 @@ export interface MountTerminalOptions {
   /** Ctrl+F or Cmd+F in the terminal. */
   onFindRequest(): void;
   onFindStatus(status: FindStatus): void;
+  /** Saves a pasted or dropped file on the daemon host; resolves with its path there. */
+  uploadFile(name: string, mime: string, bytes: Uint8Array): Promise<AttachmentResult>;
+  /** An attachment could not be uploaded. `message` is ready to show the user. */
+  onAttachmentError(message: string): void;
 }
 
 export interface GhosttyTerminalHandle {
@@ -735,6 +784,77 @@ export async function mountTerminal(options: MountTerminalOptions): Promise<Ghos
   host.addEventListener("mousedown", focus, true);
   focus();
 
+  // Pasted images and dropped files upload to the daemon host; their paths go in as a paste, so
+  // bracketed paste is honoured. Capture phase runs before ghostty's own paste handler, and a
+  // paste without files falls through to it untouched.
+  const transferTarget = host as unknown as TransferTarget;
+  let uploads: Promise<void> = Promise.resolve();
+  const attachFiles = async (files: FileLike[]) => {
+    if (files.length > ATTACHMENT_MAX_FILES_PER_DROP) {
+      options.onAttachmentError(`Too many files: attach at most ${ATTACHMENT_MAX_FILES_PER_DROP} at a time.`);
+      return;
+    }
+    const saved: AttachmentResult[] = [];
+    const failures: string[] = [];
+    for (const file of files) {
+      const label = file.name || "The file";
+      if (file.size < 1) {
+        failures.push(`${label} is empty or is a folder.`);
+        continue;
+      }
+      if (file.size > ATTACHMENT_MAX_FILE_BYTES) {
+        failures.push(`${label} is larger than ${ATTACHMENT_MAX_FILE_BYTES / (1024 * 1024)} MiB.`);
+        continue;
+      }
+      try {
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        saved.push(await options.uploadFile(file.name || "attachment", file.type, bytes));
+      } catch (cause) {
+        failures.push(`Could not attach ${label}: ${cause instanceof Error ? cause.message : String(cause)}`);
+      }
+    }
+    if (!disposed && saved.length > 0) {
+      terminal.paste(formatPastedPaths(saved.map((item) => item.path), saved[saved.length - 1].style));
+    }
+    if (failures.length > 0) options.onAttachmentError(failures.join(" "));
+  };
+  const enqueueFiles = (files: FileLike[]) => {
+    uploads = uploads.then(() => attachFiles(files));
+  };
+  const onPaste = (event: TransferEvent) => {
+    const transfer = event.clipboardData;
+    if (!transfer || disposed) return;
+    const files = filesOf(transfer);
+    if (!shouldUploadPaste(transfer.getData?.("text/plain") ?? "", files)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    enqueueFiles(files);
+  };
+  const onDragOver = (event: TransferEvent) => {
+    const transfer = event.dataTransfer;
+    if (!transfer || disposed || !Array.from(transfer.types ?? []).includes("Files")) return;
+    event.preventDefault();
+    transfer.dropEffect = "copy";
+  };
+  const onDrop = (event: TransferEvent) => {
+    const transfer = event.dataTransfer;
+    if (!transfer || disposed) return;
+    const files = filesOf(transfer);
+    if (files.length === 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+    enqueueFiles(files);
+    focus();
+  };
+  transferTarget.addEventListener("paste", onPaste, true);
+  transferTarget.addEventListener("dragover", onDragOver, true);
+  transferTarget.addEventListener("drop", onDrop, true);
+  const removeAttachmentListeners = () => {
+    transferTarget.removeEventListener("paste", onPaste, true);
+    transferTarget.removeEventListener("dragover", onDragOver, true);
+    transferTarget.removeEventListener("drop", onDrop, true);
+  };
+
   return {
     get cols() {
       return terminal.geometry().columns;
@@ -792,6 +912,7 @@ export async function mountTerminal(options: MountTerminalOptions): Promise<Ghos
       pending.length = 0;
       kitty.dispose();
       host.removeEventListener("mousedown", focus, true);
+      removeAttachmentListeners();
       linkReg.dispose();
       inputConnection.dispose();
       for (const subscription of subscriptions) subscription.dispose();

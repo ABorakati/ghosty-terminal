@@ -264,6 +264,10 @@ function TerminalControls({ settings, theme }: { settings: ReadySettings; theme:
 
   const changeShell = useCallback((shell: string) => saveField("shell", shell), [saveField]);
   const changeAutoOpen = useCallback((autoOpen: boolean) => saveField("autoOpen", autoOpen), [saveField]);
+  const changeTakeover = useCallback(
+    (takeoverPaseoTerminal: boolean) => saveField("takeoverPaseoTerminal", takeoverPaseoTerminal),
+    [saveField],
+  );
   const changeIconFont = useCallback((iconFont: string) => saveField("iconFont", iconFont), [saveField]);
   const changeFontSize = useCallback(
     (raw: string) => {
@@ -476,6 +480,17 @@ function TerminalControls({ settings, theme }: { settings: ReadySettings; theme:
             value={values.autoOpen}
             disabled={settings.saving}
             onValueChange={changeAutoOpen}
+          />
+          <SettingsSwitch
+            label="Open Paseo's Terminal button as Ghostty"
+            hint={
+              workspaceLayoutSupported
+                ? "Terminals started from Paseo (its Terminal button, the CLI and the SDK) open as a Ghostty tab when that workspace is on screen in the desktop or web app. Otherwise the Paseo terminal opens as usual. Agent, script and worktree terminals never change. Set PASEO_GHOSTTY_BYPASS=1 in a terminal's environment to keep it Paseo's."
+                : "Needs Paseo 0.18.3 or later. This client cannot do it."
+            }
+            value={values.takeoverPaseoTerminal}
+            disabled={settings.saving}
+            onValueChange={changeTakeover}
           />
         </SettingsCard>
         {shells.status === "loading" ? <Text style={styles.muted}>Looking for shells…</Text> : null}

@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      # Lifecycle scripts stay on: postinstall generates client/ghostty-wasm-assets.ts and
+      # node-pty builds its native addon.
+      - name: Install
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Unit tests
+        run: npm test
+
+      # ubuntu-latest ships google-chrome; the script finds it on PATH or through CHROME_PATH.
+      - name: Chromium smoke test
+        run: npm run smoke

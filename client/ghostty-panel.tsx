@@ -11,6 +11,14 @@ import { copyText, Icon, useToast } from "@getpaseo/plugin/client/ui";
 import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Platform, Pressable, Text, TextInput, View } from "react-native";
 import { z } from "zod";
+import {
+  type AttachmentTransport,
+  attachmentAbort,
+  attachmentBegin,
+  attachmentChunk,
+  attachmentFinish,
+  uploadAttachment,
+} from "../shared/attachments";
 import { terminalSettings, type TerminalSettings } from "../shared/settings";
 import {
   decodeTerminalFrame,
@@ -26,6 +34,7 @@ import { probeClientFonts, terminalFontConfig, terminalFontKey } from "./fonts";
 import { GHOSTTY_ICON } from "./icon";
 import { trackGhosttyTab, useGhosttySession } from "./integrations";
 import { openFileTarget, useWorkspaceLayout } from "./open-file";
+import { useLaunchClaim } from "./takeover";
 import { createSerialSender } from "./serial-sender";
 import type { FindStatus } from "./terminal-find";
 import { type GhosttyTerminalHandle, mountTerminal, terminalThemeKey } from "./web";
@@ -425,10 +434,18 @@ interface DomElementLike {
   removeEventListener?(type: string, listener: () => void, capture?: boolean): void;
 }
 
-function WebTerminal({ theme, workspaceId, tab }: PluginWorkspacePanelProps) {
+function WebTerminal({ theme, workspaceId, tab, params }: PluginWorkspacePanelProps) {
   const [tabState, setTabState] = useTabState(tab, tabStateSchema, emptyTabState);
   const settingsState = useSettings(terminalSettings);
   const listFonts = useRpc(terminalFonts);
+  const attachmentRpc: AttachmentTransport = {
+    begin: useRpc(attachmentBegin),
+    chunk: useRpc(attachmentChunk),
+    finish: useRpc(attachmentFinish),
+    abort: useRpc(attachmentAbort),
+  };
+  const attachmentTransport = useRef(attachmentRpc);
+  attachmentTransport.current = attachmentRpc;
   const [hostFonts, setHostFonts] = useState<string[]>([]);
   const cwd = useWorkspace(workspaceId, (workspace) => workspace.directory);
   const toast = useToast();
@@ -569,10 +586,19 @@ function WebTerminal({ theme, workspaceId, tab }: PluginWorkspacePanelProps) {
   // Persist the id before any subscription uses it, so a reload re-attaches to the same shell.
   const { sessionId } = tabState;
   const requestedId = useRef(false);
+  // A tab the takeover opened claims its launch instead of starting a fresh shell.
+  const claimLaunch = useLaunchClaim(params, tab.id, layout);
   useEffect(() => {
     if (sessionId !== "" || requestedId.current) return;
     requestedId.current = true;
-    latest.current.setTabState({ sessionId: newSessionId() });
+    const claim = claimLaunch(newSessionId());
+    if (!claim) {
+      latest.current.setTabState({ sessionId: newSessionId() });
+      return;
+    }
+    void claim.then((outcome) => {
+      if (outcome.kind === "session") latest.current.setTabState({ sessionId: outcome.sessionId });
+    });
   }, [sessionId]);
 
   // ghostty-webgpu updates themes and fonts live; toggling ligatures or presentation remounts the terminal.
@@ -605,6 +631,8 @@ function WebTerminal({ theme, workspaceId, tab }: PluginWorkspacePanelProps) {
         setFindFocus((count) => count + 1);
       },
       onFindStatus: setFindStatus,
+      uploadFile: (name, mime, bytes) => uploadAttachment(attachmentTransport.current, name, mime, bytes),
+      onAttachmentError: (message) => latest.current.toast.error(message),
     }).then(
       (mounted) => {
         if (cancelled) {
