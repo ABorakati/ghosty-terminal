@@ -31,6 +31,10 @@ import { workspaceLayoutSupported } from "./open-file";
 type Theme = PluginSurfaceProps["theme"];
 type ReadySettings = Extract<SettingsState<typeof terminalSettings.schema>, { status: "ready" }>;
 type Values = z.infer<typeof terminalSettings.schema>;
+const PRESENTATION_OPTIONS: readonly { label: string; value: "immediate" | "frame" }[] = [
+  { label: "Immediate (lowest latency)", value: "immediate" },
+  { label: "Frame-synced", value: "frame" },
+];
 type ShellList = z.infer<(typeof terminalShells)["output"]>;
 
 type Shells =
@@ -279,6 +283,10 @@ function TerminalControls({ settings, theme }: { settings: ReadySettings; theme:
     (fontLigatures: boolean) => saveField("fontLigatures", fontLigatures),
     [saveField],
   );
+  const changePresentation = useCallback(
+    (presentation: Values["presentation"]) => saveField("presentation", presentation),
+    [saveField],
+  );
   const changeNotifyOnOsc = useCallback(
     (notifyOnOsc: boolean) => saveField("notifyOnOsc", notifyOnOsc),
     [saveField],
@@ -400,6 +408,14 @@ function TerminalControls({ settings, theme }: { settings: ReadySettings; theme:
             value={values.fontLigatures}
             disabled={settings.saving}
             onValueChange={changeLigatures}
+          />
+          <SettingsSelect
+            label="Rendering"
+            hint="Immediate draws output as soon as it arrives (lowest latency, uncapped, prefers WebGL2). Frame-synced waits for the next display refresh. Changing it restarts the open terminal view; the shell keeps running."
+            value={values.presentation}
+            options={PRESENTATION_OPTIONS}
+            disabled={settings.saving}
+            onValueChange={changePresentation}
           />
         </SettingsCard>
         <FontPreview values={shown} catalog={fontCatalog} theme={theme} />

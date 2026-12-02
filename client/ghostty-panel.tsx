@@ -575,9 +575,10 @@ function WebTerminal({ theme, workspaceId, tab }: PluginWorkspacePanelProps) {
     latest.current.setTabState({ sessionId: newSessionId() });
   }, [sessionId]);
 
-  // ghostty-webgpu updates themes and fonts live; only toggling ligatures remounts the terminal.
+  // ghostty-webgpu updates themes and fonts live; toggling ligatures or presentation remounts the terminal.
   const themeKey = terminalThemeKey(theme);
   const ligaturesEnabled = fontConfig.fontLigatures;
+  const presentation = activeSettings.presentation;
   useEffect(() => {
     const element = parent.current;
     if (!element) return;
@@ -588,6 +589,7 @@ function WebTerminal({ theme, workspaceId, tab }: PluginWorkspacePanelProps) {
       parent: element,
       theme: latest.current.theme,
       font: latest.current.fontConfig,
+      presentation,
       onData: (data) => bridge.current.input(data),
       onResize: (cols, rows) => bridge.current.resize(cols, rows),
       onExternalLink: (url) => {
@@ -628,7 +630,7 @@ function WebTerminal({ theme, workspaceId, tab }: PluginWorkspacePanelProps) {
       setTerminal(null);
       handle?.dispose();
     };
-  }, [ligaturesEnabled, mountAttempt]);
+  }, [ligaturesEnabled, presentation, mountAttempt]);
 
   // Apply theme, font, size, and line-height changes live without remounting or replaying scrollback.
   const emulator = terminal?.handle ?? null;

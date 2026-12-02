@@ -21,7 +21,7 @@ Requires Paseo 0.15.0-beta.2 or later (Paseo 0.18.3 or later for opening file li
 ## Opening and configuring
 
 - Open a terminal from the workspace header button, the workspace new-tab menu, the Command Center (**New Ghostty terminal**), or `/ghostty` in chat.
-- Configure fonts, icon fallback, ligatures, default shell (auto-detected PowerShell 7, Windows PowerShell, cmd, Git Bash, WSL, Nushell, zsh, bash, fish, or a custom command), extra arguments, notifications, and agent tool access under **Settings -> Terminal**.
+- Configure fonts, icon fallback, ligatures, rendering (immediate by default for the lowest typing latency, or frame-synced), default shell (auto-detected PowerShell 7, Windows PowerShell, cmd, Git Bash, WSL, Nushell, zsh, bash, fish, or a custom command), extra arguments, notifications, and agent tool access under **Settings -> Terminal**.
 
 ## Shell persistence and cleanup
 

@@ -74,6 +74,8 @@ export interface MountTerminalOptions {
   parent: unknown;
   theme: PanelTheme;
   font: TerminalFontConfig;
+  /** `immediate` paints writes before the next display frame; `frame` syncs painting to refresh. */
+  presentation: "immediate" | "frame";
   /** Keyboard input and emulator replies, already encoded (bracketed paste included). */
   onData(data: string): void;
   onResize(cols: number, rows: number): void;
@@ -327,6 +329,7 @@ export async function mountTerminal(options: MountTerminalOptions): Promise<Ghos
   const terminal: Terminal = await ghostty.Terminal.create({
     runtime: { kind: "borrowed", runtime },
     rendererMode: "auto",
+    presentation: options.presentation,
     compositorAsset: getCanvasComposeDataUrl(),
     ligatures: options.font.fontLigatures,
     padding: HOST_PADDING_PX,

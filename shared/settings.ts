@@ -26,6 +26,11 @@ export const terminalSettings = defineSettings({
     fontSize: z.number().min(8).max(32).default(13),
     lineHeight: z.number().min(1).max(2).default(1.0),
     fontLigatures: z.boolean().default(true),
+    /**
+     * `immediate` paints output as soon as it arrives on a desynchronized (low-latency) canvas and
+     * prefers WebGL2; `frame` waits for the next display refresh. Changing it remounts open terminals.
+     */
+    presentation: z.enum(["immediate", "frame"]).default("immediate"),
     /** Forward terminal OSC 9 / 99 / 777 desktop notification escapes to Paseo notifications. */
     notifyOnOsc: z.boolean().default(true),
     /** Notify when a shell exits non-zero or a long-running background command finishes. */

@@ -111,7 +111,7 @@ Users can also attach terminal output manually via the composer **+** menu (**Gh
 
 Open **Settings -> Terminal** in Paseo to configure:
 
-- **Font & Display:** Font family (auto-detected monospace/Nerd Fonts or custom CSS stack), Icon fallback font (auto-detected Nerd Font, explicit choice, or none), Font size (`10–24 px`), Line height (`1.0–1.5`), Font ligatures toggle, and live preview.
+- **Font & Display:** Font family (auto-detected monospace/Nerd Fonts or custom CSS stack), Icon fallback font (auto-detected Nerd Font, explicit choice, or none), Font size (`10–24 px`), Line height (`1.0–1.5`), Font ligatures toggle, Rendering (`Immediate`, the default, paints output as soon as it arrives on a low-latency WebGL2 canvas; `Frame-synced` waits for the next display refresh), and live preview.
 - **Shell:** Default shell (auto-detected `pwsh`, `powershell`, `cmd`, Git Bash, WSL, `nu`, `zsh`, `bash`, `fish`, or custom executable), extra arguments, and optional auto-open when entering a workspace.
 - **Notifications & Agents:** Forward OSC `9`/`99`/`777` alerts, notify on non-zero shell exit or long-running detached OSC `133` commands, and enable/disable `ghostty_*` agent MCP tools.
 
