@@ -1,0 +1,19 @@
+{
+  "id": "paseo-ghostty-terminal",
+  "name": "Ghosty Terminal",
+  "description": "GPU-accelerated terminal for Paseo powered by ghostty-webgpu (libghostty-vt WASM) with WebGPU/WebGL2 rendering, font ligatures, Kitty Graphics, file links, regex find, and MCP agent tools.",
+  "icon": "assets/icon.png",
+  "media": [
+    "assets/screenshot-terminal.png",
+    "assets/screenshot-find-kitty.png",
+    "assets/screenshot-themes.png",
+    "assets/screenshot-benchmarks.png"
+  ],
+  "build": [
+    ["npm", "ci", "--omit=dev"],
+    ["node", "scripts/embed-wasm.mjs"]
+  ],
+  "requirements": {
+    "paseo": ">=0.15.0-beta.2"
+  }
+}

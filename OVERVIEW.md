@@ -1,0 +1,23 @@
+Ghosty Terminal adds a GPU-accelerated terminal panel to Paseo powered by `ghostty-webgpu` (`libghostty-vt` compiled to WebAssembly) over a daemon-hosted `node-pty` session. It renders with WebGPU (with automatic fallback to WebGL2 and Canvas 2D SIMD), supports OpenType font ligatures, Nerd Font icon fallbacks, inline Kitty Graphics images, regex find, clickable file links, live Paseo theme sync, notifications, and MCP agent tools.
+
+Requires Paseo 0.15.0-beta.2 or later (Paseo 0.18.3 or later for opening file links inside Paseo panes, auto-open, and tab-close cleanup). Works on the Paseo desktop and web apps; mobile clients show a notice because the terminal canvas runs in the browser engine.
+
+## Features
+
+- **GPU-accelerated rendering:** Uses `ghostty-webgpu` (`libghostty-vt` WASM) with WebGPU, WebGL2, and Canvas 2D fallback. All WASM assets are inlined at install time with zero external network requests.
+- **Fonts, ligatures, and icons:** Pick any installed monospace or Nerd Font (or enter a custom CSS font stack), pair it with an automatic or explicit Nerd Font icon fallback, adjust font size (10-24 px) and line height (1.0-1.5), and toggle OpenType programming ligatures (`->`, `=>`, `!==`, `===`, `<=`, `>=`, `::`, `|>`). Changes apply live without restarting the shell.
+- **Kitty Graphics Protocol:** Displays inline PNG, RGB, and RGBA images (`a=q`, `a=t`, `a=T`, `a=p`, `a=d`) anchored to terminal scrollback.
+- **Live theme sync:** Follows Paseo's light and dark themes automatically without resetting the running shell.
+- **Regex find and clickable links:** Press `Ctrl+F` / `Cmd+F` for case-sensitive or regular-expression search across the viewport and scrollback. `Ctrl+Click` / `Cmd+Click` opens URLs or resolves relative file paths (`src/app.ts:42:5`) using OSC 7 working-directory tracking (`Shift`/`Alt+Click` opens beside).
+- **Live status and notifications:** Shows active Ghostty terminals as a sidebar workspace badge, tracks dynamic titles (OSC 0/2, active directory, agent name), marks background tab activity, and forwards OSC 9 / OSC 99 / OSC 777 desktop alerts plus non-zero or long-running (OSC 133) command completions to Paseo notifications.
+- **Agent integration:** Exposes five MCP tools (`ghostty_list_terminals`, `ghostty_create_terminal`, `ghostty_send_keys`, `ghostty_capture_terminal`, `ghostty_kill_terminal`) to interactive agent sessions, registers Ghostty Terminal as a composer attachment source, and adds **Insert Ghostty terminal output** to the agent Command Center.
+
+## Opening and configuring
+
+- Open a terminal from the workspace header button, the workspace new-tab menu, the Command Center (**New Ghostty terminal**), or `/ghostty` in chat.
+- Configure fonts, icon fallback, ligatures, default shell (auto-detected PowerShell 7, Windows PowerShell, cmd, Git Bash, WSL, Nushell, zsh, bash, fish, or a custom command), extra arguments, notifications, and agent tool access under **Settings -> Terminal**.
+
+## Shell persistence and cleanup
+
+- Shells run on the Paseo daemon host with a 2 MB scrollback ring buffer, so switching workspaces or reloading Paseo re-attaches and replays scrollback without killing the process.
+- Closing a Ghostty tab (on Paseo 0.18.3+) terminates its PTY immediately. Archiving a workspace terminates all Ghostty sessions in that workspace. Detached idle sessions are swept after 6 hours.
