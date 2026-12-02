@@ -10,7 +10,8 @@
     "assets/screenshot-benchmarks.png"
   ],
   "build": [
-    ["npm", "ci", "--omit=dev"],
+    ["npm", "ci", "--omit=dev", "--ignore-scripts"],
+    ["npm", "rebuild", "node-pty"],
     ["node", "scripts/embed-wasm.mjs"]
   ],
   "requirements": {

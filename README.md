@@ -81,6 +81,14 @@ paseo plugin reload paseo-ghostty-terminal
 
 > **Requirements:** Paseo `>= 0.15.0-beta.2` (Paseo `>= 0.18.3` recommended for workspace layout APIs: opening file links inside Paseo panes, auto-open, and immediate PTY cleanup on tab close).
 
+### What installation runs
+
+Paseo runs the three commands in `paseo-plugin.json` `build`:
+
+1. `npm ci --omit=dev --ignore-scripts` installs the locked runtime dependencies (`ghostty-webgpu`, `node-pty`) without lifecycle scripts.
+2. `npm rebuild node-pty` runs only `node-pty`'s own scripts. They select the prebuilt binary on Windows and macOS (and copy `conpty.dll` on Windows), or compile it on Linux. Linux needs Python 3, `make`, and a C++ compiler.
+3. `node scripts/embed-wasm.mjs` copies the `ghostty-webgpu` WebAssembly files into `client/ghostty-wasm-assets.ts` and guards the package's `import.meta.url` lookups, because Paseo bundles client code as CommonJS.
+
 ---
 
 ## Agent Tools (MCP)

@@ -2,6 +2,12 @@ Ghosty Terminal adds a GPU-accelerated terminal panel to Paseo powered by `ghost
 
 Requires Paseo 0.15.0-beta.2 or later (Paseo 0.18.3 or later for opening file links inside Paseo panes, auto-open, and tab-close cleanup). Works on the Paseo desktop and web apps; mobile clients show a notice because the terminal canvas runs in the browser engine.
 
+## Setup and supported systems
+
+- The daemon host needs npm on its command path. Installation runs `npm ci` against the committed lockfile, rebuilds `node-pty`, and copies the `ghostty-webgpu` WebAssembly files into a generated client module so the terminal never downloads code at runtime.
+- Windows (x64, arm64) and macOS (x64, arm64) use the prebuilt `node-pty` binaries. Linux compiles `node-pty` during installation and needs Python 3, `make`, and a C++ compiler.
+- The client needs WebGPU, WebGL2, or Canvas 2D. The renderer picks the first one available.
+
 ## Features
 
 - **GPU-accelerated rendering:** Uses `ghostty-webgpu` (`libghostty-vt` WASM) with WebGPU, WebGL2, and Canvas 2D fallback. All WASM assets are inlined at install time with zero external network requests.
@@ -21,3 +27,10 @@ Requires Paseo 0.15.0-beta.2 or later (Paseo 0.18.3 or later for opening file li
 
 - Shells run on the Paseo daemon host with a 2 MB scrollback ring buffer, so switching workspaces or reloading Paseo re-attaches and replays scrollback without killing the process.
 - Closing a Ghostty tab (on Paseo 0.18.3+) terminates its PTY immediately. Archiving a workspace terminates all Ghostty sessions in that workspace. Detached idle sessions are swept after 6 hours.
+
+## Data and access
+
+- Shells run on the daemon host as the user running Paseo, with that user's environment and file access.
+- Terminal output stays between the daemon and your Paseo clients. The plugin makes no network requests of its own.
+- When agent tools are on (Settings -> Terminal), interactive agents can list terminals, start shells, send keystrokes, and read terminal output. Output an agent reads, and output you attach from the composer, goes to that agent's provider like any other prompt content. Turn the setting off to remove the tools.
+- Font discovery reads the installed font list on the daemon host (Windows registry, `fc-list`, or the macOS font folders) and probes fonts in the client. It does not send the list anywhere else.
