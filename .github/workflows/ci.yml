@@ -34,3 +34,33 @@ jobs:
       # ubuntu-latest ships google-chrome; the script finds it on PATH or through CHROME_PATH.
       - name: Chromium smoke test
         run: npm run smoke
+
+  unix-shell:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run the plugin install steps
+        run: |
+          npm ci --omit=dev --ignore-scripts
+          npm rebuild node-pty
+          node scripts/embed-wasm.mjs
+      - name: Start a shell through the installed node-pty
+        run: |
+          node <<'NODE'
+          const pty = require("node-pty").spawn("/bin/sh", ["-c", "printf '%s\\n' GHOSTY_READY"]);
+          const timeout = setTimeout(() => process.exit(1), 10000);
+          let output = "";
+          pty.onData(data => { output += data; });
+          pty.onExit(({ exitCode }) => {
+            clearTimeout(timeout);
+            if (exitCode !== 0 || !output.includes("GHOSTY_READY")) process.exitCode = 1;
+          });
+          NODE

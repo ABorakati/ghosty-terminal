@@ -1,8 +1,15 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+// node-pty 1.1.0 publishes both macOS spawn-helper binaries without execute permission.
+if (process.platform === "darwin") {
+  for (const arch of ["arm64", "x64"]) {
+    const helper = path.join(root, "node_modules", "node-pty", "prebuilds", `darwin-${arch}`, "spawn-helper");
+    if (existsSync(helper)) chmodSync(helper, 0o755);
+  }
+}
 const pkgDir = path.join(root, "node_modules", "ghostty-webgpu");
 const vtWasm = readFileSync(path.join(pkgDir, "ghostty-vt.wasm"));
 const bridgeWasm = readFileSync(path.join(pkgDir, "bridge.wasm"));
